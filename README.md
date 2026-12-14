@@ -28,6 +28,7 @@ Entender esse cenário ajuda quem está entrando na área a planejar a carreira,
 - **matplotlib** e **seaborn**: visualizações
 - **Jupyter Notebook**
 - **kagglehub**: download da base
+- **Streamlit** e **Plotly**: dashboard interativo
 
 ## 🧹 Tratamento dos dados
 
@@ -37,7 +38,13 @@ Entender esse cenário ajuda quem está entrando na área a planejar a carreira,
 - **Faixa salarial convertida em número** pelo ponto médio de cada faixa (ex.: R$ 8.001–12.000 → R$ 10.000). A faixa "acima de R$ 40 mil" ficou em R$ 45 mil.
 - **Padronização** de rótulos longos (cargos e modelos de trabalho) e conversão de nível e escolaridade em **categorias ordenadas**.
 
-Todas as decisões estão justificadas no notebook.
+Todas as decisões estão justificadas no notebook. O código do tratamento fica em funções reutilizáveis no arquivo [`src/tratamento.py`](src/tratamento.py), usadas tanto pelo notebook quanto pelo dashboard, então os dois partem exatamente da mesma base tratada.
+
+## 📊 Dashboard interativo
+
+Além do notebook, o projeto tem um dashboard em **Streamlit**: dá para filtrar por nível, gênero, região, cargo e modelo de trabalho e ver os indicadores e gráficos se atualizarem.
+
+![Dashboard](images/dashboard.png)
 
 ## 💡 Principais insights
 
@@ -94,14 +101,16 @@ Todas as decisões estão justificadas no notebook.
 ## 📁 Estrutura do projeto
 
 ```
-Analise_de_dados/
+analise-mercado-dados-brasil-2024-25/
 ├── data/
 │   ├── raw/            # base original (não versionada)
 │   └── processed/      # base tratada (gerada pelo notebook)
 ├── notebooks/
 │   └── analise_exploratoria.ipynb
 ├── images/             # gráficos usados neste README
-├── src/                # (reservado para funções)
+├── src/
+│   └── tratamento.py   # funções de extração e tratamento
+├── app.py              # dashboard interativo (Streamlit)
 ├── requirements.txt
 ├── .gitignore
 └── README.md
@@ -111,8 +120,8 @@ Analise_de_dados/
 
 ```bash
 # 1. Clone o repositório
-git clone https://github.com/EdvanilsonBS/Analise_de_dados.git
-cd Analise_de_dados
+git clone https://github.com/EdvanilsonBS/analise-mercado-dados-brasil-2024-25.git
+cd analise-mercado-dados-brasil-2024-25
 
 # 2. (Opcional) crie um ambiente virtual
 python -m venv .venv
@@ -123,6 +132,9 @@ pip install -r requirements.txt
 
 # 4. Abra o notebook
 jupyter notebook notebooks/analise_exploratoria.ipynb
+
+# 5. Rode o dashboard (abre no navegador)
+streamlit run app.py
 ```
 
 **Sobre a base:** o arquivo (~16 MB) não está no repositório. Você pode:
@@ -135,7 +147,7 @@ jupyter notebook notebooks/analise_exploratoria.ipynb
 - Controlar os gaps de gênero e raça por cargo, setor e experiência (regressão).
 - Investigar *por que* a preferência de modelo de trabalho muda entre gêneros.
 - Analisar linguagens e ferramentas (SQL, Python, cloud, BI) por área de atuação.
-- Construir um dashboard interativo com **Streamlit** ou **Plotly**.
+- Publicar o dashboard online no Streamlit Community Cloud.
 
 ## ⚠️ Limitações
 
@@ -151,5 +163,3 @@ jupyter notebook notebooks/analise_exploratoria.ipynb
 - GitHub: [EdvanilsonBS](https://github.com/EdvanilsonBS)
 
 Projeto desenvolvido no Desafio do Módulo 3 (Python), da Turma Live da Digital College.
-#   A n a l i s e _ d e _ d a d o s _ p y t h o n  
- 
