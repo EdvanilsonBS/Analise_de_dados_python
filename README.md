@@ -1,4 +1,4 @@
-# 📊 Raio-X do Mercado de Dados no Brasil
+# 📊 Raio-X do Mercado de Dados no Brasil 2024/25
 
 Análise exploratória (EDA) da pesquisa **State of Data Brazil 2024/2025**, com 5.215 respostas válidas de profissionais de dados. Investiguei como salário, senioridade, gênero, região, formação, modelo de trabalho e uso de IA se relacionam. Os principais achados: **um Sênior ganha ~3,5x o que ganha um Júnior**, **mulheres sênior recebem ~17% menos que homens no mesmo nível**, **pessoas pretas ganham ~22% menos que pessoas brancas** e **94% já usam IA generativa no trabalho, mas só 19% com ferramenta paga pela empresa**.
 
@@ -42,7 +42,12 @@ Todas as decisões estão justificadas no notebook. O código do tratamento fica
 
 ## 📊 Dashboard interativo
 
-Além do notebook, o projeto tem um dashboard em **Streamlit**: dá para filtrar por nível, gênero, região, cargo e modelo de trabalho e ver os indicadores e gráficos se atualizarem.
+Além do notebook, o projeto tem um dashboard em **Streamlit** para explorar os dados sem mexer no código:
+
+- **5 filtros** na barra lateral (nível, gênero, região, cargo e modelo de trabalho), com aviso de quais estão ativos e um botão para limpar todos.
+- **Indicadores no topo** (salário médio, % remoto, satisfação e uso de IA) que mostram a diferença em relação ao total da pesquisa quando há filtro.
+- **5 abas**: Salário, Equidade, Modelo de trabalho, Formação e IA, e **Comparar grupos**, que coloca de 2 a 4 grupos lado a lado (ex.: Sudeste x Nordeste).
+- Cada barra mostra quantas pessoas entraram na conta; grupos com menos de 10 pessoas ficam de fora.
 
 ![Dashboard](images/dashboard.png)
 
@@ -134,7 +139,7 @@ pip install -r requirements.txt
 jupyter notebook notebooks/analise_exploratoria.ipynb
 
 # 5. Rode o dashboard (abre no navegador)
-streamlit run app.py
+python -m streamlit run app.py
 ```
 
 **Sobre a base:** o arquivo (~16 MB) não está no repositório. Você pode:
@@ -159,7 +164,7 @@ streamlit run app.py
 ## 👤 Autor
 
 **Edvanilson**
-- LinkedIn: [seu-linkedin](https://www.linkedin.com/in/SEU_PERFIL)
+- LinkedIn: [Edvanilson Bezerra](https://www.linkedin.com/in/edivanilson-bezerra/)
 - GitHub: [EdvanilsonBS](https://github.com/EdvanilsonBS)
 
 Projeto desenvolvido no Desafio do Módulo 3 (Python), da Turma Live da Digital College.
