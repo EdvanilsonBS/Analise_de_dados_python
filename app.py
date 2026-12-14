@@ -1,5 +1,5 @@
 """
-Dashboard interativo · Raio-X do mercado de dados no Brasil
+Dashboard interativo · Raio-X do mercado de dados no Brasil 2024/25
 Base: State of Data Brazil 2024/2025 (Data Hackers)
 
 Como rodar (na pasta do projeto):
@@ -27,7 +27,7 @@ CORES_REGIAO = dict(zip(["Norte", "Nordeste", "Centro-oeste", "Sul", "Sudeste"],
 ESCALA = ["#EEF7F5", COR, "#003D33"]   # mapas de calor
 MIN_GRUPO = 10          # grupos menores que isso não aparecem nas médias
 
-st.set_page_config(page_title="Raio-X do mercado de dados", page_icon="📊", layout="wide")
+st.set_page_config(page_title="Raio-X do mercado de dados 2024/25", page_icon="📊", layout="wide")
 
 
 # ---------------------------------------------------------------------------
@@ -59,8 +59,17 @@ except FileNotFoundError:
 # Filtros (barra lateral)
 # ---------------------------------------------------------------------------
 
+CHAVES_FILTRO = ["nivel", "genero", "regiao", "cargo", "modelo_atual"]
+
+
+def limpar_filtros():
+    for chave in CHAVES_FILTRO:
+        st.session_state[chave] = []
+
+
 st.sidebar.header("Filtros")
 st.sidebar.caption("Deixe um filtro vazio para considerar todos.")
+st.sidebar.button("Limpar todos os filtros", on_click=limpar_filtros, width="stretch")
 
 
 def filtro(rotulo: str, coluna: str, opcoes=None) -> list:
@@ -84,6 +93,11 @@ for coluna, escolhidos in [("nivel", f_nivel), ("genero", f_genero), ("regiao", 
 
 sal = tr.recorte_salario(df)
 
+NOMES_FILTRO = {"nivel": "Nível", "genero": "Gênero", "regiao": "Região",
+                "cargo": "Cargo", "modelo_atual": "Modelo de trabalho"}
+ATIVOS = {NOMES_FILTRO[c]: v for c, v in [("nivel", f_nivel), ("genero", f_genero), ("regiao", f_regiao),
+                                          ("cargo", f_cargo), ("modelo_atual", f_modelo)] if v}
+
 st.sidebar.divider()
 st.sidebar.markdown(f"**{len(df):,}** de {len(df_total):,} respostas selecionadas".replace(",", "."))
 
@@ -92,9 +106,13 @@ st.sidebar.markdown(f"**{len(df):,}** de {len(df_total):,} respostas selecionada
 # Cabeçalho e indicadores
 # ---------------------------------------------------------------------------
 
-st.title("📊 Raio-X do mercado de dados no Brasil")
+st.title("Raio-X do mercado de dados no Brasil 2024/25")
 st.caption("Análise exploratória da pesquisa State of Data Brazil 2024/2025 (Data Hackers). "
            "Salários estimados pelo ponto médio de cada faixa.")
+
+if ATIVOS:
+    resumo = " · ".join(f"**{nome}:** {', '.join(map(str, valores))}" for nome, valores in ATIVOS.items())
+    st.info(f"🔎 Filtros ativos: {resumo}  \nTodos os números e gráficos abaixo mostram só essas respostas.")
 
 if len(df) == 0:
     st.warning("Nenhuma resposta com esses filtros. Remova algum filtro na barra lateral.")
@@ -102,15 +120,43 @@ if len(df) == 0:
 if len(df) < 30:
     st.info("Poucas respostas com esses filtros: os números podem variar muito.")
 
+def indicadores(dados: pd.DataFrame) -> dict:
+    """Os 4 indicadores principais de um grupo de respostas (None quando não há dados)."""
+    salarios = tr.recorte_salario(dados)["salario"]
+    modelo = dados["modelo_atual"].dropna()
+    satisf = dados["satisfeito"].dropna()
+    ia = dados[["ia_gratuita", "ia_paga_propria", "ia_paga_empresa", "ia_copilot"]].dropna()
+    return {
+        "Salário médio": salarios.mean() if len(salarios) else None,
+        "Trabalham 100% remoto": (modelo == "Remoto").mean() * 100 if len(modelo) else None,
+        "Satisfeitos com a empresa": satisf.astype(float).mean() * 100 if len(satisf) else None,
+        "Usam IA generativa": (ia.sum(axis=1) > 0).mean() * 100 if len(ia) else None,
+    }
+
+
+ind = indicadores(df)
+ind_geral = indicadores(df_total)
+
+
+def diferenca(nome: str):
+    """Texto da diferença em relação à base completa (só aparece com filtro ativo)."""
+    atual, geral = ind[nome], ind_geral[nome]
+    if not ATIVOS or atual is None or geral is None:
+        return None
+    if nome == "Salário médio":
+        return f"{(atual / geral - 1) * 100:+.1f}% vs geral".replace(".", ",")
+    return f"{atual - geral:+.1f}".replace(".", ",") + " p.p. vs geral"
+
+
 k1, k2, k3, k4, k5 = st.columns(5)
 k1.metric("Respondentes", f"{len(df):,}".replace(",", "."))
-k2.metric("Salário médio", moeda(sal["salario"].mean()) if len(sal) else "–")
-remoto = (df["modelo_atual"] == "Remoto").sum() / df["modelo_atual"].notna().sum() * 100 if df["modelo_atual"].notna().any() else None
-k3.metric("Trabalham 100% remoto", pct(remoto) if remoto is not None else "–")
-satisf = df["satisfeito"].dropna()
-k4.metric("Satisfeitos com a empresa", pct(satisf.mean() * 100) if len(satisf) else "–")
-ia = df[["ia_gratuita", "ia_paga_propria", "ia_paga_empresa", "ia_copilot"]].dropna()
-k5.metric("Usam IA generativa", pct((ia.sum(axis=1) > 0).mean() * 100) if len(ia) else "–")
+for coluna_kpi, nome in zip([k2, k3, k4, k5], ind):
+    valor = ind[nome]
+    texto = "–" if valor is None else (moeda(valor) if nome == "Salário médio" else pct(valor))
+    coluna_kpi.metric(nome, texto, delta=diferenca(nome))
+if ATIVOS:
+    st.caption("Abaixo de cada número: a diferença em relação a todas as respostas da pesquisa "
+               "(p.p. = pontos percentuais).")
 
 
 def media_por(dados: pd.DataFrame, grupo, minimo: int = MIN_GRUPO) -> pd.DataFrame:
@@ -120,15 +166,41 @@ def media_por(dados: pd.DataFrame, grupo, minimo: int = MIN_GRUPO) -> pd.DataFra
     return r[r["pessoas"] >= minimo]
 
 
-def layout(fig, altura=420):
-    fig.update_layout(height=altura, margin=dict(l=10, r=10, t=50, b=10),
-                      legend_title_text="", plot_bgcolor="white")
-    fig.update_yaxes(gridcolor="#E5E7EB")
-    fig.update_traces(textangle=0, selector=dict(type="bar"))
+def rotulo(r: pd.DataFrame) -> pd.Series:
+    """Texto da barra: salário médio e quantas pessoas entraram na conta."""
+    return r["media"].map(moeda) + "<br>" + r["pessoas"].map(lambda n: f"{n:,} pessoas".replace(",", "."))
+
+
+def legenda(container, texto: str):
+    """As frases de leitura valem para a base completa; com filtro, isso fica avisado."""
+    if ATIVOS:
+        container.caption(f"Na base completa (sem filtros): {texto}")
+    else:
+        container.caption(texto)
+
+
+def layout(fig, altura=420, fora=True):
+    """Ajustes comuns a todos os gráficos. Funciona no tema claro e no escuro."""
+    fig.update_layout(height=altura, margin=dict(l=10, r=40, t=70, b=10),
+                      legend_title_text="", separators=",.")   # números no padrão brasileiro
+    if fora:
+        fig.update_traces(textangle=0, textposition="outside", cliponaxis=False, selector=dict(type="bar"))
+    else:
+        fig.update_traces(textangle=0, selector=dict(type="bar"))
+    # Texto ao passar o mouse: sem "text=", com ":" e números arredondados
+    for trace in fig.data:
+        if trace.type != "bar" or not trace.hovertemplate:
+            continue
+        dica = trace.hovertemplate.replace("<br>text=%{text}", "").replace("=", ": ")
+        valor = "%{x}" if trace.orientation == "h" else "%{y}"
+        formato = ",.0f" if "Salário" in dica else ".1f"
+        sufixo = "%" if "% d" in dica else ""
+        trace.hovertemplate = dica.replace(valor, valor[:-1] + ":" + formato + "}" + sufixo)
     return fig
 
 
-aba1, aba2, aba3, aba4 = st.tabs(["💰 Salário", "⚖️ Equidade", "🏠 Modelo de trabalho", "🎓 Formação e IA"])
+aba1, aba2, aba3, aba4, aba5 = st.tabs(["Salário", "Equidade", "Modelo de trabalho", "Formação e IA",
+                                         "Comparar grupos"])
 
 # ---------------------------------------------------------------------------
 # Aba 1: salário por senioridade e cargo (P1)
@@ -137,14 +209,14 @@ with aba1:
     c1, c2 = st.columns(2)
 
     r = media_por(sal, "nivel")
-    fig = px.bar(r, x="nivel", y="media", text=r["media"].map(moeda), color="nivel",
+    fig = px.bar(r, x="nivel", y="media", text=rotulo(r), color="nivel",
                  color_discrete_map=CORES_NIVEL,
                  hover_data={"pessoas": True}, category_orders={"nivel": tr.ORDEM_NIVEL},
                  labels={"nivel": "Nível", "media": "Salário médio (R$)", "pessoas": "Pessoas"},
                  title="Salário médio por nível de senioridade")
     fig.update_layout(showlegend=False)
     c1.plotly_chart(layout(fig), width="stretch")
-    c1.caption("Cada degrau de senioridade aumenta o salário; o salto Júnior → Pleno quase dobra a renda.")
+    legenda(c1, "Cada degrau de senioridade aumenta o salário; o salto Júnior → Pleno quase dobra a renda.")
 
     principais = sal["cargo"].value_counts()
     principais = principais[principais >= MIN_GRUPO].head(8).index
@@ -169,18 +241,18 @@ with aba2:
 
     mf = sal[sal["genero"].isin(["Masculino", "Feminino"])]
     r = media_por(mf, ["nivel", "genero"])
-    fig = px.bar(r, x="nivel", y="media", color="genero", barmode="group", text=r["media"].map(lambda v: f"{v/1000:.1f}k"),
+    fig = px.bar(r, x="nivel", y="media", color="genero", barmode="group", text=rotulo(r),
                  color_discrete_map=CORES_GENERO, hover_data={"pessoas": True},
                  category_orders={"nivel": tr.ORDEM_NIVEL, "genero": ["Feminino", "Masculino"]},
                  labels={"nivel": "Nível", "media": "Salário médio (R$)", "genero": "Gênero", "pessoas": "Pessoas"},
                  title="Salário médio por gênero em cada nível")
     c1.plotly_chart(layout(fig), width="stretch")
-    c1.caption("Iguais no início da carreira; a diferença cresce no Sênior e no Gestor.")
+    legenda(c1, "Iguais no início da carreira; a diferença cresce no Sênior e no Gestor.")
 
     ordem_raca = ["Branca", "Parda", "Preta", "Amarela"]
     r = media_por(sal[sal["raca_cor"].isin(ordem_raca)], "raca_cor")
-    fig = px.bar(r, x="raca_cor", y="media", text=r["media"].map(moeda), color="raca_cor",
-                 color_discrete_sequence=PALETA,
+    fig = px.bar(r, x="raca_cor", y="media", text=rotulo(r),
+                 color_discrete_sequence=[COR],
                  category_orders={"raca_cor": ordem_raca}, hover_data={"pessoas": True},
                  labels={"raca_cor": "Raça/cor", "media": "Salário médio (R$)", "pessoas": "Pessoas"},
                  title="Salário médio por raça/cor")
@@ -189,10 +261,11 @@ with aba2:
     c2.caption("Indígena, Outra e “Prefiro não informar” ficam de fora por terem poucas respostas.")
 
     r = media_por(sal[sal["regiao"] != "Exterior"], "regiao").sort_values("media")
-    fig = px.bar(r, x="media", y="regiao", orientation="h", text=r["media"].map(moeda), color="regiao",
+    fig = px.bar(r, x="media", y="regiao", orientation="h", text=rotulo(r).str.replace("<br>", " · "), color="regiao",
                  color_discrete_map=CORES_REGIAO, hover_data={"pessoas": True},
                  labels={"regiao": "Região", "media": "Salário médio (R$)", "pessoas": "Pessoas"},
                  title="Salário médio por região")
+    fig.update_xaxes(range=[0, r["media"].max() * 1.3])
     fig.update_layout(showlegend=False)
     st.plotly_chart(layout(fig, 360), width="stretch")
     st.caption("Diferenças mostram associação, não causa: cargo, setor e experiência não foram controlados.")
@@ -212,7 +285,7 @@ with aba3:
                  labels={"modelo": "Modelo de trabalho", "pct": "% dos respondentes"},
                  title="Como é hoje x como gostariam que fosse")
     c1.plotly_chart(layout(fig), width="stretch")
-    c1.caption("Quase ninguém quer o presencial; o híbrido flexível é o maior desejo não atendido.")
+    legenda(c1, "Quase ninguém quer o presencial; o híbrido flexível é o maior desejo não atendido.")
 
     sat = pd.crosstab(df["modelo_atual"], df["satisfeito"], normalize="index").reindex(tr.ORDEM_MODELO) * 100
     if True in sat.columns and False in sat.columns:
@@ -222,8 +295,9 @@ with aba3:
                      color_discrete_map={"Satisfeitos": COR, "Insatisfeitos": COR_2},
                      labels={"modelo": "Modelo de trabalho atual", "pct": "% dos respondentes"},
                      title="Satisfação com a empresa por modelo de trabalho")
-        c2.plotly_chart(layout(fig), width="stretch")
-        c2.caption("Quanto mais flexível o modelo, maior a satisfação.")
+        fig.update_traces(textfont_color="white")   # rótulo dentro da barra, sobre a cor
+        c2.plotly_chart(layout(fig, fora=False), width="stretch")
+        legenda(c2, "Quanto mais flexível o modelo, maior a satisfação.")
 
     mf = df[df["genero"].isin(["Masculino", "Feminino"])].dropna(subset=["modelo_ideal"])
     if len(mf):
@@ -234,7 +308,7 @@ with aba3:
                      labels={"modelo": "Modelo de trabalho ideal", "pct": "% dentro de cada gênero", "genero": "Gênero"},
                      title="Modelo de trabalho ideal por gênero")
         st.plotly_chart(layout(fig, 380), width="stretch")
-        st.caption("Mulheres preferem mais o remoto; homens, o híbrido flexível.")
+        legenda(st, "Mulheres preferem mais o remoto; homens, o híbrido flexível.")
 
 # ---------------------------------------------------------------------------
 # Aba 4: formação (P4) e IA generativa (P5)
@@ -243,13 +317,14 @@ with aba4:
     c1, c2 = st.columns(2)
 
     r = media_por(sal, "escolaridade")
-    fig = px.bar(r, x="media", y="escolaridade", orientation="h", text=r["media"].map(moeda),
+    fig = px.bar(r, x="media", y="escolaridade", orientation="h", text=rotulo(r).str.replace("<br>", " · "),
                  color_discrete_sequence=[COR], hover_data={"pessoas": True},
                  category_orders={"escolaridade": tr.ORDEM_ESCOLARIDADE},
                  labels={"escolaridade": "Nível de ensino", "media": "Salário médio (R$)", "pessoas": "Pessoas"},
                  title="Salário médio por nível de ensino")
+    fig.update_xaxes(range=[0, r["media"].max() * 1.3])
     c1.plotly_chart(layout(fig), width="stretch")
-    c1.caption("O mestrado é o nível de ensino com a maior média salarial.")
+    legenda(c1, "O mestrado é o nível de ensino com a maior média salarial.")
 
     nomes_ia = {"ia_gratuita": "Usa versões gratuitas", "ia_copilot": "Usa ferramentas tipo Copilot",
                 "ia_paga_empresa": "Empresa paga a ferramenta", "ia_paga_propria": "Paga do próprio bolso",
@@ -264,7 +339,88 @@ with aba4:
                      labels={"uso": "Tipo de uso", "pct": "% dos respondentes", "tipo": ""},
                      title=f"Uso de IA generativa no trabalho (n={len(ia):,})".replace(",", "."))
         c2.plotly_chart(layout(fig), width="stretch")
-        c2.caption("Múltipla escolha: a soma passa de 100%. Poucas empresas pagam pela ferramenta.")
+        c2.caption("Múltipla escolha: a soma passa de 100%.")
+        legenda(c2, "Poucas empresas pagam pela ferramenta.")
+
+# ---------------------------------------------------------------------------
+# Aba 5: comparar grupos lado a lado
+# ---------------------------------------------------------------------------
+with aba5:
+    st.markdown("Escolha **o que comparar** e **quais grupos**. Os filtros da barra lateral continuam valendo.")
+    dimensoes = {"Região": "regiao", "Gênero": "genero", "Nível": "nivel", "Cargo": "cargo",
+                 "Modelo de trabalho atual": "modelo_atual", "Raça/cor": "raca_cor",
+                 "Nível de ensino": "escolaridade"}
+    c1, c2 = st.columns([1, 2])
+    nome_dim = c1.selectbox("Comparar por", list(dimensoes))
+    coluna = dimensoes[nome_dim]
+
+    contagem = df[coluna].dropna().astype(str).value_counts()
+    disponiveis = contagem[contagem >= MIN_GRUPO].index.tolist()
+    if isinstance(df[coluna].dtype, pd.CategoricalDtype):   # nível, ensino e modelo: ordem natural
+        disponiveis = [str(c) for c in df[coluna].cat.categories if str(c) in disponiveis]
+    grupos = c2.multiselect("Grupos (de 2 a 4)", disponiveis, default=disponiveis[:2],
+                            max_selections=4, placeholder="Escolha os grupos",
+                            key=f"comparar_{coluna}_{'|'.join(disponiveis)}")   # recomeça se a lista mudar
+
+    if len(grupos) < 2:
+        st.info("Escolha pelo menos 2 grupos para comparar.")
+    else:
+        dados = df[df[coluna].astype(str).isin(grupos)].copy()
+        dados["grupo"] = dados[coluna].astype(str)
+        cores_grupo = dict(zip(grupos, PALETA))
+
+        # Tabela: um grupo por linha
+        linhas = []
+        for g in grupos:
+            parte = dados[dados["grupo"] == g]
+            i = indicadores(parte)
+            linhas.append({"Grupo": g, "Respondentes": f"{len(parte):,}".replace(",", "."),
+                           "Salário médio": moeda(i["Salário médio"]) if i["Salário médio"] else "–",
+                           "100% remoto": pct(i["Trabalham 100% remoto"]) if i["Trabalham 100% remoto"] is not None else "–",
+                           "Satisfeitos": pct(i["Satisfeitos com a empresa"]) if i["Satisfeitos com a empresa"] is not None else "–",
+                           "Usam IA": pct(i["Usam IA generativa"]) if i["Usam IA generativa"] is not None else "–"})
+        st.dataframe(pd.DataFrame(linhas), hide_index=True, width="stretch")
+
+        g1, g2 = st.columns(2)
+
+        # Salário médio por nível, um grupo ao lado do outro
+        if coluna != "nivel":
+            r = media_por(tr.recorte_salario(dados), ["nivel", "grupo"])
+            titulo = "Salário médio por nível"
+            eixo_x = "nivel"
+        else:
+            r = media_por(tr.recorte_salario(dados), ["grupo"])
+            titulo = "Salário médio"
+            eixo_x = "grupo"
+        if len(r):
+            texto = r["media"].map(lambda v: f"{v / 1000:.1f} mil".replace(".", ","))
+            fig = px.bar(r, x=eixo_x, y="media", color="grupo", barmode="group", text=texto,
+                         color_discrete_map=cores_grupo, hover_data={"pessoas": True},
+                         category_orders={"nivel": tr.ORDEM_NIVEL, "grupo": grupos},
+                         labels={"nivel": "Nível", "grupo": nome_dim, "media": "Salário médio (R$)", "pessoas": "Pessoas"},
+                         title=titulo)
+            fig.update_yaxes(range=[0, r["media"].max() * 1.25])
+            g1.plotly_chart(layout(fig), width="stretch")
+            g1.caption(f"Passe o mouse na barra para ver quantas pessoas entraram na conta. "
+                       f"Grupos com menos de {MIN_GRUPO} pessoas em um nível não aparecem.")
+
+        # Modelo de trabalho ideal dentro de cada grupo
+        mi = dados.dropna(subset=["modelo_ideal"])
+        if len(mi):
+            t = pd.crosstab(mi["grupo"], mi["modelo_ideal"], normalize="index").reindex(columns=tr.ORDEM_MODELO) * 100
+            t = t.reset_index().melt(id_vars="grupo", var_name="modelo", value_name="pct")
+            fig = px.bar(t, x="modelo", y="pct", color="grupo", barmode="group",
+                         text=t["pct"].map(lambda v: f"{v:.0f}%"), color_discrete_map=cores_grupo,
+                         category_orders={"grupo": grupos},
+                         labels={"modelo": "Modelo de trabalho ideal", "pct": "% dentro de cada grupo", "grupo": nome_dim},
+                         title="Modelo de trabalho que gostariam de ter")
+            g2.plotly_chart(layout(fig), width="stretch")
+            g2.caption("Cada grupo soma 100%.")
+
+        if coluna in [c for c, v in [("nivel", f_nivel), ("genero", f_genero), ("regiao", f_regiao),
+                                     ("cargo", f_cargo), ("modelo_atual", f_modelo)] if v]:
+            st.warning(f"O filtro de {nome_dim} na barra lateral limita os grupos disponíveis aqui. "
+                       "Para comparar todos, deixe esse filtro vazio.")
 
 st.divider()
 st.caption("Fonte: State of Data Brazil 2024/2025 · Data Hackers (Kaggle). Amostra voluntária; "
