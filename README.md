@@ -55,36 +55,35 @@ Além do notebook, o projeto tem um dashboard em **Streamlit** para explorar os 
 
 ### P1 · Cargo e senioridade
 
-**1. Senioridade é o principal motor do salário.** O salário quase dobra de Júnior para Pleno, e um Sênior ganha em média **~3,5x** o que ganha um Júnior (R$ 14,6 mil x R$ 4,2 mil).
+**1. Senioridade é o principal motor do salário.** O salário quase dobra de Júnior para Pleno, e um Sênior ganha em média **3,5x** o que ganha um Júnior (R$ 14.600 mil x R$ 4.200 mil).
 
 ![Salário por nível](images/03_salario_nivel.png)
 
-**2. Especialização técnica paga mais.** No mesmo nível, **Engenheiros de ML/IA e de Dados** estão no topo: um Engenheiro de ML Sênior ganha em média R$ 20,4 mil, o dobro de um Analista de BI Sênior (R$ 10,3 mil).
+**2. Especialização técnica paga mais.** No mesmo nível, **Engenheiros de ML/IA e de Dados** estão no topo: um Engenheiro de ML Sênior ganha em média R$ 20.400 mil, o dobro de um Analista de BI Sênior (R$ 10.300 mil).
 
 ![Heatmap cargo x nível](images/04_heatmap_cargo_nivel.png)
 
 ### P2 · Equidade: gênero, raça/cor e região
 
-**3. O gap de gênero aparece com a senioridade.** Os salários são iguais no nível Júnior, mas **mulheres Sênior ganham ~17% menos** e **gestoras ~13% menos** que os homens. Além disso, só 23,5% dos respondentes são mulheres.
+**3. O gap de gênero aparece com a senioridade.** Os salários são iguais no nível Júnior, mas **mulheres Sênior ganham 17% menos** e **gestoras 13% menos** que os homens. Além disso, só 23,5% dos respondentes são mulheres.
 
 ![Salário por gênero](images/05_salario_genero.png)
 
-**4. Também há desigualdade racial.** Pessoas **pretas** ganham em média **~22% menos** que pessoas brancas (R$ 9,8 mil x R$ 12,5 mil), e pessoas **pardas**, ~14% menos. Entre **gestores**, a diferença para pessoas pretas continua em ~21%.
+**4. Também há desigualdade racial.** Pessoas **pretas** ganham em média **22% menos** que pessoas brancas (R$ 9.800 mil x R$ 12.500 mil), e pessoas **pardas**, 14% menos. Entre **gestores**, a diferença para pessoas pretas continua em ~21%.
 
 ![Salário por raça/cor](images/07_salario_raca.png)
 
-**5. Onde você mora importa.** O **Sudeste** paga ~46% a mais que o **Norte** (R$ 12,7 mil x R$ 8,7 mil).
+**5. Onde você mora importa.** O **Sudeste** paga 46% a mais que o **Norte** (R$ 12.700 mil x R$ 8.700 mil).
 
 ![Salário por região](images/06_salario_regiao.png)
 
 ### P3 · Modelo de trabalho e satisfação
 
-**6. O presencial é rejeitado; o híbrido flexível é desejo reprimido.** 16,3% trabalham presencialmente, mas **só 1,9% querem isso**. O híbrido flexível é o modelo de 20,5%, mas o desejado por **43,2%**.
+**6. O presencial é rejeitado; o híbrido flexível é desejo reprimido.**16,3% trabalham presencialmente, mas **só 1,9% querem isso**. O híbrido flexível é o modelo de 20,5%, mas o desejado por **43,2%**.
 
 ![Modelo de trabalho](images/08_modelo_trabalho.png)
 
-**7. Mulheres preferem o remoto; homens, o híbrido flexível.** **53,5% das mulheres** querem trabalhar 100% remoto, contra **43,6% dos homens**, que preferem o **híbrido flexível** (45,0%). A diferença é estatisticamente significativa (teste qui-quadrado, p < 0,001).
-
+**7. Mulheres preferem o remoto; homens, o híbrido flexível.** **53,5% das mulheres** querem trabalhar 100% remoto, contra **43,6% dos homens**, que preferem o **híbrido flexível** (45,0%). A diferença é estatisticamente significativa 
 ![Modelo ideal por gênero](images/09_modelo_ideal_genero.png)
 
 **8. Flexibilidade anda junto com satisfação.** **75%** dos remotos estão satisfeitos com a empresa, contra **50%** dos presenciais.
@@ -93,8 +92,7 @@ Além do notebook, o projeto tem um dashboard em **Streamlit** para explorar os 
 
 ### P4 · Formação acadêmica
 
-**9. Pós-graduação compensa, principalmente o mestrado.** Quem tem mestrado ganha em média **R$ 16,4 mil**, ~54% a mais que quem tem só graduação (R$ 10,6 mil). O doutorado não supera o mestrado.
-
+**9. Pós-graduação compensa, principalmente o mestrado.** Quem tem mestrado ganha em média **R$ 16.400 mil**, 54% a mais que quem tem só graduação **R$ 10.600 mil**.
 ![Salário por escolaridade](images/11_salario_escolaridade.png)
 
 ### P5 · IA generativa
@@ -142,17 +140,16 @@ jupyter notebook notebooks/analise_exploratoria.ipynb
 python -m streamlit run app.py
 ```
 
-**Sobre a base:** o arquivo (~16 MB) não está no repositório. Você pode:
+**Sobre a base:** o arquivo (16 MB) não está no repositório. Você pode:
 - baixar manualmente no [Kaggle](https://www.kaggle.com/datasets/datahackers/state-of-data-brazil-20242025) e colocar o `.csv` em `data/raw/`; **ou**
 - só rodar o notebook. Se a pasta estiver vazia, ele baixa a base sozinho via `kagglehub`, o que pode exigir login no Kaggle.
 
 ## 🚀 Próximos passos
 
-- Comparar com as edições anteriores (2021–2023) para identificar tendências.
+- Comparar com as novas edições ou anteriores para identificar tendências.
 - Controlar os gaps de gênero e raça por cargo, setor e experiência (regressão).
 - Investigar *por que* a preferência de modelo de trabalho muda entre gêneros.
 - Analisar linguagens e ferramentas (SQL, Python, cloud, BI) por área de atuação.
-- Publicar o dashboard online no Streamlit Community Cloud.
 
 ## ⚠️ Limitações
 
