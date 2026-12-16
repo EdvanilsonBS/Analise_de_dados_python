@@ -32,11 +32,6 @@ MIN_GRUPO = 10          # grupos menores que isso não aparecem nas médias
 
 st.set_page_config(page_title="Raio-X do mercado de dados 2024/25", page_icon="📊", layout="wide")
 
-# Menos espaço vazio acima do título
-st.markdown("""<style>
-[data-testid="stMainBlockContainer"], .block-container { padding-top: 2.5rem; }
-</style>""", unsafe_allow_html=True)
-
 # Gráficos sem a barra de ferramentas (câmera, lupa, setas)
 CONFIG_GRAFICO = {"displayModeBar": False}
 
