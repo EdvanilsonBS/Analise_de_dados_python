@@ -165,27 +165,27 @@ ind = indicadores(df)
 ind_geral = indicadores(df_total)
 
 
-def diferenca(nome: str) -> dict:
-    """Com filtro ativo, mostra embaixo do número o valor da pesquisa toda, para comparar."""
-    geral = ind_geral[nome]
-    if not ATIVOS or ind[nome] is None or geral is None:
-        return {}
-    texto = moeda(geral) if nome == "Salário médio" else pct(geral)
-    return {"delta": f"Pesquisa toda: {texto}", "delta_arrow": "off", "delta_color": "gray"}
+def diferenca(nome: str):
+    """Texto da diferença em relação à base completa (só aparece com filtro ativo)."""
+    atual, geral = ind[nome], ind_geral[nome]
+    if not ATIVOS or atual is None or geral is None:
+        return None
+    if nome == "Salário médio":
+        return f"{(atual / geral - 1) * 100:+.1f}%".replace(".", ",")
+    return f"{atual - geral:+.1f}".replace(".", ",") + " pontos"
 
 
 # Cartões lado a lado que quebram de linha quando a tela é estreita (como flex-wrap no CSS)
 with st.container(horizontal=True, wrap=True, gap="small"):
-    extra = ({"delta": f"Pesquisa toda: {len(df_total):,}".replace(",", "."), "delta_arrow": "off",
-              "delta_color": "gray"} if ATIVOS else {})
-    st.metric("Respondentes", f"{len(df):,}".replace(",", "."), border=True, width="stretch", **extra)
+    st.metric("Respondentes", f"{len(df):,}".replace(",", "."), border=True, width="stretch")
     for nome in ind:
         valor = ind[nome]
         texto = "–" if valor is None else (moeda(valor) if nome == "Salário médio" else pct(valor))
-        st.metric(nome, texto, border=True, width="stretch", **diferenca(nome))
+        st.metric(nome, texto, delta=diferenca(nome), border=True, width="stretch",
+                  delta_description="em relação ao total" if diferenca(nome) else None)
 if ATIVOS:
-    st.caption("O número grande é o resultado com os filtros escolhidos. "
-               "Embaixo, em cinza, o mesmo número para a pesquisa toda, para comparar.")
+    st.caption("O total é a pesquisa inteira, sem filtros. Nas porcentagens, a diferença é em pontos: "
+               "de 45,7% para 40,7% são 5 pontos a menos.")
 
 
 def media_por(dados: pd.DataFrame, grupo, minimo: int = MIN_GRUPO) -> pd.DataFrame:
