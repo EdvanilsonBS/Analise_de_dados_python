@@ -165,14 +165,22 @@ ind = indicadores(df)
 ind_geral = indicadores(df_total)
 
 
-def diferenca(nome: str):
-    """Texto da diferença em relação à base completa (só aparece com filtro ativo)."""
+def diferenca(nome: str) -> dict:
+    """Como mostrar a diferença em relação à base completa (só com filtro ativo).
+
+    Salário: variação em %, por exemplo "−33,4%".
+    Porcentagens: os dois valores, por exemplo "de 45,7% para 46,3%".
+    """
     atual, geral = ind[nome], ind_geral[nome]
     if not ATIVOS or atual is None or geral is None:
-        return None
+        return {}
     if nome == "Salário médio":
-        return f"{(atual / geral - 1) * 100:+.1f}%".replace(".", ",")
-    return f"{atual - geral:+.1f}".replace(".", ",") + " pontos"
+        return {"delta": f"{(atual / geral - 1) * 100:+.1f}%".replace(".", ","),
+                "delta_description": "em relação ao total"}
+    sobe = round(atual, 1) - round(geral, 1)
+    return {"delta": f"de {pct(geral)} para {pct(atual)}",
+            "delta_arrow": "up" if sobe > 0 else "down" if sobe < 0 else "off",
+            "delta_color": "green" if sobe > 0 else "red" if sobe < 0 else "gray"}
 
 
 # Cartões lado a lado que quebram de linha quando a tela é estreita (como flex-wrap no CSS)
@@ -181,11 +189,10 @@ with st.container(horizontal=True, wrap=True, gap="small"):
     for nome in ind:
         valor = ind[nome]
         texto = "–" if valor is None else (moeda(valor) if nome == "Salário médio" else pct(valor))
-        st.metric(nome, texto, delta=diferenca(nome), border=True, width="stretch",
-                  delta_description="em relação ao total" if diferenca(nome) else None)
+        st.metric(nome, texto, border=True, width="stretch", **diferenca(nome))
 if ATIVOS:
-    st.caption("O total é a pesquisa inteira, sem filtros. Nas porcentagens, a diferença é em pontos: "
-               "de 45,7% para 40,7% são 5 pontos a menos.")
+    st.caption("Abaixo de cada número, a comparação com o total da pesquisa, sem filtros. "
+               "Exemplo: “de 45,7% para 46,3%” quer dizer 45,7% no total e 46,3% com os filtros escolhidos.")
 
 
 def media_por(dados: pd.DataFrame, grupo, minimo: int = MIN_GRUPO) -> pd.DataFrame:
