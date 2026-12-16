@@ -171,8 +171,8 @@ def diferenca(nome: str):
     if not ATIVOS or atual is None or geral is None:
         return None
     if nome == "Salário médio":
-        return f"{(atual / geral - 1) * 100:+.1f}% vs geral".replace(".", ",")
-    return f"{atual - geral:+.1f}".replace(".", ",") + " p.p. vs geral"
+        return f"{(atual / geral - 1) * 100:+.1f}% em relação ao total".replace(".", ",")
+    return f"{atual - geral:+.1f}".replace(".", ",") + " pontos em relação ao total"
 
 
 k1, k2, k3, k4, k5 = st.columns(5)
@@ -182,8 +182,8 @@ for coluna_kpi, nome in zip([k2, k3, k4, k5], ind):
     texto = "–" if valor is None else (moeda(valor) if nome == "Salário médio" else pct(valor))
     coluna_kpi.metric(nome, texto, delta=diferenca(nome), border=True)
 if ATIVOS:
-    st.caption("Abaixo de cada número: a diferença em relação a todas as respostas da pesquisa "
-               "(p.p. = pontos percentuais).")
+    st.caption("Abaixo de cada número: a diferença para o total da pesquisa, sem filtros. "
+               "Nas porcentagens, a diferença é em pontos: de 45,7% para 40,7% são 5 pontos a menos.")
 
 
 def media_por(dados: pd.DataFrame, grupo, minimo: int = MIN_GRUPO) -> pd.DataFrame:
