@@ -62,6 +62,9 @@ def moeda(v: float) -> str:
 
 
 def pct(v: float) -> str:
+    """Porcentagem com uma casa decimal e vírgula, como no notebook: 53,7%."""
+    if pd.isna(v):
+        return ""
     return f"{v:.1f}%".replace(".", ",")
 
 
@@ -202,6 +205,27 @@ def rotulo(r: pd.DataFrame) -> pd.Series:
     return r["media"].map(moeda).astype(str) + "<br>" + r["pessoas"].map(lambda n: f"{n:,} pessoas".replace(",", ".")).astype(str)
 
 
+def mil(v: float) -> str:
+    """Valor em milhares, como nos rótulos do notebook: 4,1 mil."""
+    return f"{v / 1000:.1f} mil".replace(".", ",")
+
+
+def cor_do_texto(cor: str) -> str:
+    """Texto branco sobre cores escuras e quase preto sobre cores claras (igual ao notebook)."""
+    r, g, b = (int(cor[i:i + 2], 16) / 255 for i in (1, 3, 5))
+    return "white" if 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.45 else "#1A1A1A"
+
+
+def texto_dentro(fig):
+    """Rótulos no meio das barras, com a cor de texto certa para cada cor de barra."""
+    fig.update_traces(textposition="inside", insidetextanchor="middle", textangle=0,
+                      selector=dict(type="bar"))
+    for trace in fig.data:
+        if trace.type == "bar" and isinstance(trace.marker.color, str):
+            trace.textfont = dict(color=cor_do_texto(trace.marker.color))
+    return fig
+
+
 def sem_dados(container, r: pd.DataFrame) -> bool:
     """Quando os filtros deixam poucos dados, mostra um aviso no lugar do gráfico."""
     if r.empty:
@@ -251,23 +275,41 @@ with aba1:
 
     r = media_por(sal, "nivel")
     if not sem_dados(c1, r):
-        fig = px.bar(r, x="nivel", y="media", text=rotulo(r), color="nivel",
-                     color_discrete_map=CORES_NIVEL,
-                     hover_data={"pessoas": True}, category_orders={"nivel": tr.ORDEM_NIVEL},
-                     labels={"nivel": "Nível", "media": "Salário médio (R$)", "pessoas": "Pessoas"},
-                     title="Salário médio por nível de senioridade")
-        fig.update_layout(showlegend=False)
+        # Como o Gráfico 3 do notebook: caixas (boxplot) e a média marcada com losangos
+        niveis = [n for n in tr.ORDEM_NIVEL if n in set(r["nivel"].astype(str))]
+        base = sal[sal["nivel"].astype(str).isin(niveis)].copy()
+        base["nivel"] = base["nivel"].astype(str)
+        fig = px.box(base, x="nivel", y="salario", color="nivel", points="outliers",
+                     color_discrete_map=CORES_NIVEL, category_orders={"nivel": niveis},
+                     labels={"nivel": "Nível", "salario": "Salário mensal estimado (R$)"},
+                     title="Salário mensal estimado por nível de senioridade")
+        for trace in fig.data:
+            trace.fillcolor = trace.marker.color
+            trace.line.color = "#333333"
+            trace.marker.opacity = 0          # esconde os casos fora do padrão, como showfliers=False
+        medias = r.assign(nivel=r["nivel"].astype(str)).set_index("nivel").loc[niveis, "media"]
+        fig.add_scatter(x=niveis, y=medias.values, name="Média", mode="lines+markers",
+                        line=dict(color="#555555", dash="dash"),
+                        marker=dict(symbol="diamond", size=10, color="#555555"),
+                        hovertemplate="Média: R$ %{y:,.0f}<extra></extra>")
+        for nivel, valor in medias.items():
+            fig.add_annotation(x=nivel, y=valor, text=f"Média<br>{moeda(valor)}", showarrow=False,
+                               xshift=-42, yshift=18, font=dict(size=11, color="#1A1A1A"),
+                               bgcolor="rgba(255,255,255,0.9)")
         c1.plotly_chart(layout(fig), width="stretch", config=CONFIG_GRAFICO)
-        legenda(c1, "Cada degrau de senioridade aumenta o salário; o salto Júnior → Pleno quase dobra a renda.")
+        legenda(c1, "Cada degrau de senioridade aumenta o salário; o salto Júnior → Pleno quase dobra a renda. "
+                    "A linha no meio de cada caixa é a mediana; o losango, a média.")
 
-    principais = sal["cargo"].value_counts()
-    principais = principais[principais >= MIN_GRUPO].head(8).index
+    principais = ["Analista de BI", "Analista de Dados", "Analista de Negócios", "Analytics Engineer",
+                  "Cientista de Dados", "Engenheiro de Dados", "Engenheiro de ML/IA"]   # os mesmos do notebook
     r = media_por(sal[sal["cargo"].isin(principais)], ["cargo", "nivel"], minimo=5)
     r = r[r["nivel"] != "Gestor"]
     if len(r):
         pv = r.pivot(index="cargo", columns="nivel", values="media")
         pv = pv[[n for n in ["Júnior", "Pleno", "Sênior"] if n in pv.columns]]
-        fig = px.imshow((pv / 1000).round(1), text_auto=True, aspect="auto", color_continuous_scale=ESCALA,
+        if "Sênior" in pv.columns:
+            pv = pv.sort_values("Sênior")
+        fig = px.imshow((pv / 1000).round(1), text_auto=".1f", aspect="auto", color_continuous_scale=ESCALA,
                         labels={"x": "Nível", "y": "Cargo", "color": "R$ mil"},
                         title="Salário médio (R$ mil) por cargo e nível")
         c2.plotly_chart(layout(fig), width="stretch", config=CONFIG_GRAFICO)
@@ -285,9 +327,9 @@ with aba2:
     mf = sal[sal["genero"].isin(["Masculino", "Feminino"])]
     r = media_por(mf, ["nivel", "genero"])
     if not sem_dados(c1, r):
-        fig = px.bar(r, x="nivel", y="media", color="genero", barmode="group", text=rotulo(r),
+        fig = px.bar(r, x="nivel", y="media", color="genero", barmode="group", text=r["media"].map(mil),
                      color_discrete_map=CORES_GENERO, hover_data={"pessoas": True},
-                     category_orders={"nivel": tr.ORDEM_NIVEL, "genero": ["Feminino", "Masculino"]},
+                     category_orders={"nivel": tr.ORDEM_NIVEL, "genero": ["Masculino", "Feminino"]},
                      labels={"nivel": "Nível", "media": "Salário médio (R$)", "genero": "Gênero", "pessoas": "Pessoas"},
                      title="Salário médio por gênero em cada nível")
         c1.plotly_chart(layout(fig), width="stretch", config=CONFIG_GRAFICO)
@@ -296,24 +338,34 @@ with aba2:
     ordem_raca = ["Branca", "Parda", "Preta", "Amarela"]
     r = media_por(sal[sal["raca_cor"].isin(ordem_raca)], "raca_cor")
     if not sem_dados(c2, r):
-        fig = px.bar(r, x="raca_cor", y="media", text=rotulo(r),
-                     color_discrete_sequence=[COR],
+        texto = "R$ " + r["media"].map(mil) + "<br>(n=" + r["pessoas"].astype(str) + ")"
+        fig = px.bar(r, x="raca_cor", y="media", text=texto, color="raca_cor",
+                     color_discrete_map=dict(zip(ordem_raca, PALETA)),
                      category_orders={"raca_cor": ordem_raca}, hover_data={"pessoas": True},
-                     labels={"raca_cor": "Raça/cor", "media": "Salário médio (R$)", "pessoas": "Pessoas"},
+                     labels={"raca_cor": "Raça/cor (autodeclarada)", "media": "Salário médio (R$)", "pessoas": "Pessoas"},
                      title="Salário médio por raça/cor")
+        media_raca = sal[sal["raca_cor"].isin(ordem_raca)]["salario"].mean()
+        fig.add_hline(y=media_raca, line_dash="dash", line_color="#555555")
+        fig.add_annotation(xref="paper", yref="paper", x=0.01, y=0.99, showarrow=False, xanchor="left",
+                           text=f"- - -  Média geral: {moeda(media_raca)}", font=dict(size=12, color="#1A1A1A"),
+                           bgcolor="rgba(255,255,255,0.9)")
+        fig.update_yaxes(range=[0, r["media"].max() * 1.3])
         fig.update_layout(showlegend=False)
-        c2.plotly_chart(layout(fig), width="stretch", config=CONFIG_GRAFICO)
+        c2.plotly_chart(texto_dentro(layout(fig, fora=False)), width="stretch", config=CONFIG_GRAFICO)
         c2.caption("Indígena, Outra e “Prefiro não informar” ficam de fora por terem poucas respostas.")
 
-    r = media_por(sal[sal["regiao"] != "Exterior"], "regiao").sort_values("media")
+    r = media_por(sal[sal["regiao"] != "Exterior"], "regiao").sort_values("media", ascending=False)
     if not sem_dados(st, r):
-        fig = px.bar(r, x="media", y="regiao", orientation="h", text=rotulo(r).str.replace("<br>", " · "), color="regiao",
+        texto = r["media"].map(moeda) + "  (n=" + r["pessoas"].astype(str) + ")"
+        fig = px.bar(r, x="media", y="regiao", orientation="h", text=texto, color="regiao",
                      color_discrete_map=CORES_REGIAO, hover_data={"pessoas": True},
-                     labels={"regiao": "Região", "media": "Salário médio (R$)", "pessoas": "Pessoas"},
+                     labels={"regiao": "Região", "media": "Salário médio estimado (R$)", "pessoas": "Pessoas"},
                      title="Salário médio por região")
-        fig.update_xaxes(range=[0, r["media"].max() * 1.3])
+        media_brasil = sal["salario"].mean()
+        fig.add_vline(x=media_brasil, line_dash="dash", line_color="#555555",
+                      annotation_text=f"Média Brasil: {moeda(media_brasil)}", annotation_position="top")
         fig.update_layout(showlegend=False)
-        st.plotly_chart(layout(fig, 360), width="stretch", config=CONFIG_GRAFICO)
+        st.plotly_chart(texto_dentro(layout(fig, 360, fora=False)), width="stretch", config=CONFIG_GRAFICO)
         st.caption("Diferenças mostram associação, não causa: cargo, setor e experiência não foram controlados.")
 
 # ---------------------------------------------------------------------------
@@ -328,7 +380,7 @@ with aba3:
     comp = pd.DataFrame({"Atual": atual, "Ideal": ideal}).reset_index(names="modelo") \
              .melt(id_vars="modelo", var_name="Cenário", value_name="pct")
     fig = px.bar(comp, x="modelo", y="pct", color="Cenário", barmode="group",
-                 text=comp["pct"].map(lambda v: f"{v:.0f}%"), color_discrete_sequence=[COR, COR_2],
+                 text=comp["pct"].map(pct), color_discrete_sequence=[COR, COR_2],
                  labels={"modelo": "Modelo de trabalho", "pct": "% dos respondentes"},
                  title="Como é hoje x como gostariam que fosse")
     c1.plotly_chart(layout(fig), width="stretch", config=CONFIG_GRAFICO)
@@ -342,15 +394,16 @@ with aba3:
                      color_discrete_map={"Satisfeitos": COR, "Insatisfeitos": COR_2},
                      labels={"modelo": "Modelo de trabalho atual", "pct": "% dos respondentes"},
                      title="Satisfação com a empresa por modelo de trabalho")
-        fig.update_traces(textfont_color="white")   # rótulo dentro da barra, sobre a cor
-        c2.plotly_chart(layout(fig, fora=False), width="stretch", config=CONFIG_GRAFICO)
+        fig = texto_dentro(layout(fig, fora=False))
+        fig.update_layout(legend=dict(orientation="h", y=-0.25, x=0.5, xanchor="center"))
+        c2.plotly_chart(fig, width="stretch", config=CONFIG_GRAFICO)
         legenda(c2, "Quanto mais flexível o modelo, maior a satisfação.")
 
     mf = df[df["genero"].isin(["Masculino", "Feminino"])].dropna(subset=["modelo_ideal"])
     if len(mf):
         g = pd.crosstab(mf["genero"], mf["modelo_ideal"], normalize="index").reindex(columns=tr.ORDEM_MODELO) * 100
         g = g.reset_index().melt(id_vars="genero", var_name="modelo", value_name="pct")
-        fig = px.bar(g, x="modelo", y="pct", color="genero", barmode="group", text=g["pct"].map(lambda v: f"{v:.0f}%"),
+        fig = px.bar(g, x="modelo", y="pct", color="genero", barmode="group", text=g["pct"].map(pct),
                      color_discrete_map=CORES_GENERO,
                      labels={"modelo": "Modelo de trabalho ideal", "pct": "% dentro de cada gênero", "genero": "Gênero"},
                      title="Modelo de trabalho ideal por gênero")
@@ -367,12 +420,12 @@ with aba4:
 
     r = media_por(sal, "escolaridade")
     if not sem_dados(c1, r):
-        fig = px.bar(r, x="media", y="escolaridade", orientation="h", text=rotulo(r).str.replace("<br>", " · "),
+        fig = px.bar(r, x="media", y="escolaridade", orientation="h", text="R$ " + r["media"].map(mil),
                      color_discrete_sequence=[COR], hover_data={"pessoas": True},
                      category_orders={"escolaridade": tr.ORDEM_ESCOLARIDADE},
                      labels={"escolaridade": "Nível de ensino", "media": "Salário médio (R$)", "pessoas": "Pessoas"},
                      title="Salário médio por nível de ensino")
-        fig.update_xaxes(range=[0, r["media"].max() * 1.5])
+        fig.update_xaxes(range=[0, r["media"].max() * 1.25])
         c1.plotly_chart(layout(fig), width="stretch", config=CONFIG_GRAFICO)
         legenda(c1, "O mestrado é o nível de ensino com a maior média salarial.")
 
@@ -384,7 +437,7 @@ with aba4:
         uso = (ia.mean() * 100).rename(index=nomes_ia).sort_values().reset_index()
         uso.columns = ["uso", "pct"]
         uso["tipo"] = uso["uso"].map(lambda u: "Não usa" if u.startswith("Não") else "Usa")
-        fig = px.bar(uso, x="pct", y="uso", orientation="h", color="tipo", text=uso["pct"].map(lambda v: f"{v:.0f}%"),
+        fig = px.bar(uso, x="pct", y="uso", orientation="h", color="tipo", text=uso["pct"].map(pct),
                      color_discrete_map={"Usa": COR, "Não usa": COR_2},
                      labels={"uso": "Tipo de uso", "pct": "% dos respondentes", "tipo": ""},
                      title=f"Uso de IA generativa no trabalho (n={len(ia):,})".replace(",", "."))
@@ -462,7 +515,7 @@ with aba5:
             t = pd.crosstab(mi["grupo"], mi["modelo_ideal"], normalize="index").reindex(columns=tr.ORDEM_MODELO) * 100
             t = t.reset_index().melt(id_vars="grupo", var_name="modelo", value_name="pct")
             fig = px.bar(t, x="modelo", y="pct", color="grupo", barmode="group",
-                         text=t["pct"].map(lambda v: f"{v:.0f}%"), color_discrete_map=cores_grupo,
+                         text=t["pct"].map(pct), color_discrete_map=cores_grupo,
                          category_orders={"grupo": grupos},
                          labels={"modelo": "Modelo de trabalho ideal", "pct": "% dentro de cada grupo", "grupo": nome_dim},
                          title="Modelo de trabalho que gostariam de ter")
