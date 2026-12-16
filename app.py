@@ -171,18 +171,19 @@ def diferenca(nome: str):
     if not ATIVOS or atual is None or geral is None:
         return None
     if nome == "Salário médio":
-        return f"{(atual / geral - 1) * 100:+.1f}% em relação ao total".replace(".", ",")
-    return f"{atual - geral:+.1f}".replace(".", ",") + " pontos em relação ao total"
+        return f"{(atual / geral - 1) * 100:+.1f}%".replace(".", ",")
+    return f"{atual - geral:+.1f}".replace(".", ",") + " pontos"
 
 
-k1, k2, k3, k4, k5 = st.columns(5)
-k1.metric("Respondentes", f"{len(df):,}".replace(",", "."), border=True)
-for coluna_kpi, nome in zip([k2, k3, k4, k5], ind):
-    valor = ind[nome]
-    texto = "–" if valor is None else (moeda(valor) if nome == "Salário médio" else pct(valor))
-    coluna_kpi.metric(nome, texto, delta=diferenca(nome), border=True)
+# Cartões lado a lado que quebram de linha quando a tela é estreita (como flex-wrap no CSS)
+with st.container(horizontal=True, wrap=True, gap="small"):
+    st.metric("Respondentes", f"{len(df):,}".replace(",", "."), border=True, width="stretch")
+    for nome in ind:
+        valor = ind[nome]
+        texto = "–" if valor is None else (moeda(valor) if nome == "Salário médio" else pct(valor))
+        st.metric(nome, texto, delta=diferenca(nome), border=True, width="stretch")
 if ATIVOS:
-    st.caption("Abaixo de cada número: a diferença para o total da pesquisa, sem filtros. "
+    st.caption("↑↓ Abaixo de cada número: a diferença em relação ao total da pesquisa, sem filtros. "
                "Nas porcentagens, a diferença é em pontos: de 45,7% para 40,7% são 5 pontos a menos.")
 
 
