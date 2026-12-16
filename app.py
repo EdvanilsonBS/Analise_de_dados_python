@@ -181,10 +181,11 @@ with st.container(horizontal=True, wrap=True, gap="small"):
     for nome in ind:
         valor = ind[nome]
         texto = "–" if valor is None else (moeda(valor) if nome == "Salário médio" else pct(valor))
-        st.metric(nome, texto, delta=diferenca(nome), border=True, width="stretch")
+        st.metric(nome, texto, delta=diferenca(nome), border=True, width="stretch",
+                  delta_description="em relação ao total" if diferenca(nome) else None)
 if ATIVOS:
-    st.caption("↑↓ Abaixo de cada número: a diferença em relação ao total da pesquisa, sem filtros. "
-               "Nas porcentagens, a diferença é em pontos: de 45,7% para 40,7% são 5 pontos a menos.")
+    st.caption("O total é a pesquisa inteira, sem filtros. Nas porcentagens, a diferença é em pontos: "
+               "de 45,7% para 40,7% são 5 pontos a menos.")
 
 
 def media_por(dados: pd.DataFrame, grupo, minimo: int = MIN_GRUPO) -> pd.DataFrame:
@@ -196,7 +197,18 @@ def media_por(dados: pd.DataFrame, grupo, minimo: int = MIN_GRUPO) -> pd.DataFra
 
 def rotulo(r: pd.DataFrame) -> pd.Series:
     """Texto da barra: salário médio e quantas pessoas entraram na conta."""
-    return r["media"].map(moeda) + "<br>" + r["pessoas"].map(lambda n: f"{n:,} pessoas".replace(",", "."))
+    if r.empty:
+        return pd.Series(dtype=str)
+    return r["media"].map(moeda).astype(str) + "<br>" + r["pessoas"].map(lambda n: f"{n:,} pessoas".replace(",", ".")).astype(str)
+
+
+def sem_dados(container, r: pd.DataFrame) -> bool:
+    """Quando os filtros deixam poucos dados, mostra um aviso no lugar do gráfico."""
+    if r.empty:
+        container.info(f"Poucas respostas para este gráfico com esses filtros "
+                       f"(cada grupo precisa de pelo menos {MIN_GRUPO} pessoas).")
+        return True
+    return False
 
 
 def legenda(container, texto: str):
@@ -238,14 +250,15 @@ with aba1:
     c1, c2 = st.columns(2)
 
     r = media_por(sal, "nivel")
-    fig = px.bar(r, x="nivel", y="media", text=rotulo(r), color="nivel",
-                 color_discrete_map=CORES_NIVEL,
-                 hover_data={"pessoas": True}, category_orders={"nivel": tr.ORDEM_NIVEL},
-                 labels={"nivel": "Nível", "media": "Salário médio (R$)", "pessoas": "Pessoas"},
-                 title="Salário médio por nível de senioridade")
-    fig.update_layout(showlegend=False)
-    c1.plotly_chart(layout(fig), width="stretch", config=CONFIG_GRAFICO)
-    legenda(c1, "Cada degrau de senioridade aumenta o salário; o salto Júnior → Pleno quase dobra a renda.")
+    if not sem_dados(c1, r):
+        fig = px.bar(r, x="nivel", y="media", text=rotulo(r), color="nivel",
+                     color_discrete_map=CORES_NIVEL,
+                     hover_data={"pessoas": True}, category_orders={"nivel": tr.ORDEM_NIVEL},
+                     labels={"nivel": "Nível", "media": "Salário médio (R$)", "pessoas": "Pessoas"},
+                     title="Salário médio por nível de senioridade")
+        fig.update_layout(showlegend=False)
+        c1.plotly_chart(layout(fig), width="stretch", config=CONFIG_GRAFICO)
+        legenda(c1, "Cada degrau de senioridade aumenta o salário; o salto Júnior → Pleno quase dobra a renda.")
 
     principais = sal["cargo"].value_counts()
     principais = principais[principais >= MIN_GRUPO].head(8).index
@@ -271,34 +284,37 @@ with aba2:
 
     mf = sal[sal["genero"].isin(["Masculino", "Feminino"])]
     r = media_por(mf, ["nivel", "genero"])
-    fig = px.bar(r, x="nivel", y="media", color="genero", barmode="group", text=rotulo(r),
-                 color_discrete_map=CORES_GENERO, hover_data={"pessoas": True},
-                 category_orders={"nivel": tr.ORDEM_NIVEL, "genero": ["Feminino", "Masculino"]},
-                 labels={"nivel": "Nível", "media": "Salário médio (R$)", "genero": "Gênero", "pessoas": "Pessoas"},
-                 title="Salário médio por gênero em cada nível")
-    c1.plotly_chart(layout(fig), width="stretch", config=CONFIG_GRAFICO)
-    legenda(c1, "Iguais no início da carreira; a diferença cresce no Sênior e no Gestor.")
+    if not sem_dados(c1, r):
+        fig = px.bar(r, x="nivel", y="media", color="genero", barmode="group", text=rotulo(r),
+                     color_discrete_map=CORES_GENERO, hover_data={"pessoas": True},
+                     category_orders={"nivel": tr.ORDEM_NIVEL, "genero": ["Feminino", "Masculino"]},
+                     labels={"nivel": "Nível", "media": "Salário médio (R$)", "genero": "Gênero", "pessoas": "Pessoas"},
+                     title="Salário médio por gênero em cada nível")
+        c1.plotly_chart(layout(fig), width="stretch", config=CONFIG_GRAFICO)
+        legenda(c1, "Iguais no início da carreira; a diferença cresce no Sênior e no Gestor.")
 
     ordem_raca = ["Branca", "Parda", "Preta", "Amarela"]
     r = media_por(sal[sal["raca_cor"].isin(ordem_raca)], "raca_cor")
-    fig = px.bar(r, x="raca_cor", y="media", text=rotulo(r),
-                 color_discrete_sequence=[COR],
-                 category_orders={"raca_cor": ordem_raca}, hover_data={"pessoas": True},
-                 labels={"raca_cor": "Raça/cor", "media": "Salário médio (R$)", "pessoas": "Pessoas"},
-                 title="Salário médio por raça/cor")
-    fig.update_layout(showlegend=False)
-    c2.plotly_chart(layout(fig), width="stretch", config=CONFIG_GRAFICO)
-    c2.caption("Indígena, Outra e “Prefiro não informar” ficam de fora por terem poucas respostas.")
+    if not sem_dados(c2, r):
+        fig = px.bar(r, x="raca_cor", y="media", text=rotulo(r),
+                     color_discrete_sequence=[COR],
+                     category_orders={"raca_cor": ordem_raca}, hover_data={"pessoas": True},
+                     labels={"raca_cor": "Raça/cor", "media": "Salário médio (R$)", "pessoas": "Pessoas"},
+                     title="Salário médio por raça/cor")
+        fig.update_layout(showlegend=False)
+        c2.plotly_chart(layout(fig), width="stretch", config=CONFIG_GRAFICO)
+        c2.caption("Indígena, Outra e “Prefiro não informar” ficam de fora por terem poucas respostas.")
 
     r = media_por(sal[sal["regiao"] != "Exterior"], "regiao").sort_values("media")
-    fig = px.bar(r, x="media", y="regiao", orientation="h", text=rotulo(r).str.replace("<br>", " · "), color="regiao",
-                 color_discrete_map=CORES_REGIAO, hover_data={"pessoas": True},
-                 labels={"regiao": "Região", "media": "Salário médio (R$)", "pessoas": "Pessoas"},
-                 title="Salário médio por região")
-    fig.update_xaxes(range=[0, r["media"].max() * 1.3])
-    fig.update_layout(showlegend=False)
-    st.plotly_chart(layout(fig, 360), width="stretch", config=CONFIG_GRAFICO)
-    st.caption("Diferenças mostram associação, não causa: cargo, setor e experiência não foram controlados.")
+    if not sem_dados(st, r):
+        fig = px.bar(r, x="media", y="regiao", orientation="h", text=rotulo(r).str.replace("<br>", " · "), color="regiao",
+                     color_discrete_map=CORES_REGIAO, hover_data={"pessoas": True},
+                     labels={"regiao": "Região", "media": "Salário médio (R$)", "pessoas": "Pessoas"},
+                     title="Salário médio por região")
+        fig.update_xaxes(range=[0, r["media"].max() * 1.3])
+        fig.update_layout(showlegend=False)
+        st.plotly_chart(layout(fig, 360), width="stretch", config=CONFIG_GRAFICO)
+        st.caption("Diferenças mostram associação, não causa: cargo, setor e experiência não foram controlados.")
 
 # ---------------------------------------------------------------------------
 # Aba 3: modelo de trabalho e satisfação (P3)
@@ -350,14 +366,15 @@ with aba4:
     c2.markdown("#### P5 · Como a IA é usada, e quem paga?")
 
     r = media_por(sal, "escolaridade")
-    fig = px.bar(r, x="media", y="escolaridade", orientation="h", text=rotulo(r).str.replace("<br>", " · "),
-                 color_discrete_sequence=[COR], hover_data={"pessoas": True},
-                 category_orders={"escolaridade": tr.ORDEM_ESCOLARIDADE},
-                 labels={"escolaridade": "Nível de ensino", "media": "Salário médio (R$)", "pessoas": "Pessoas"},
-                 title="Salário médio por nível de ensino")
-    fig.update_xaxes(range=[0, r["media"].max() * 1.5])
-    c1.plotly_chart(layout(fig), width="stretch", config=CONFIG_GRAFICO)
-    legenda(c1, "O mestrado é o nível de ensino com a maior média salarial.")
+    if not sem_dados(c1, r):
+        fig = px.bar(r, x="media", y="escolaridade", orientation="h", text=rotulo(r).str.replace("<br>", " · "),
+                     color_discrete_sequence=[COR], hover_data={"pessoas": True},
+                     category_orders={"escolaridade": tr.ORDEM_ESCOLARIDADE},
+                     labels={"escolaridade": "Nível de ensino", "media": "Salário médio (R$)", "pessoas": "Pessoas"},
+                     title="Salário médio por nível de ensino")
+        fig.update_xaxes(range=[0, r["media"].max() * 1.5])
+        c1.plotly_chart(layout(fig), width="stretch", config=CONFIG_GRAFICO)
+        legenda(c1, "O mestrado é o nível de ensino com a maior média salarial.")
 
     nomes_ia = {"ia_gratuita": "Usa versões gratuitas", "ia_copilot": "Usa ferramentas tipo Copilot",
                 "ia_paga_empresa": "Empresa paga a ferramenta", "ia_paga_propria": "Paga do próprio bolso",
